@@ -1,0 +1,73 @@
+services:
+  vault:
+    image: hashicorp/vault:1.17
+    container_name: vault
+    networks:
+      - secrets_net
+    volumes:
+      - vault_data:/vault/data
+      - vault_logs:/vault/logs
+    environment:
+      VAULT_ADDR: "http://127.0.0.1:8200"
+      VAULT_API_ADDR: "http://vault:8200"
+    cap_add:
+      - IPC_LOCK
+    restart: unless-stopped
+
+  app:
+    build:
+      context: ./app
+    container_name: app
+    networks:
+      - secrets_net
+    depends_on:
+      vault:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    networks:
+      - secrets_net
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: appdb
+      POSTGRES_USER: vault_admin
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    container_name: prometheus
+    networks:
+      - secrets_net
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/vault-rules.yml:/etc/prometheus/vault-rules.yml:ro
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:10.4.0
+    container_name: grafana
+    networks:
+      - secrets_net
+    depends_on:
+      - prometheus
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    restart: unless-stopped
+
+networks:
+  secrets_net:
+    driver: bridge
+    internal: false
+
+volumes:
+  vault_data:
+  vault_logs:
+  postgres_data:
+  grafana_data:
+  audit_logs:

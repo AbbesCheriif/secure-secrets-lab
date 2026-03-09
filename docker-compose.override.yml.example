@@ -1,0 +1,16 @@
+services:
+  vault:
+    ports:
+      - "8200:8200"
+
+  app:
+    ports:
+      - "8000:8000"
+
+  prometheus:
+    ports:
+      - "9090:9090"
+
+  grafana:
+    ports:
+      - "3000:3000"
