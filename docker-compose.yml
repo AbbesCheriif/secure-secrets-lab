@@ -16,11 +16,25 @@ services:
     cap_add:
       - IPC_LOCK
     healthcheck:
-      test: ["CMD", "vault", "status", "-address=http://127.0.0.1:8200"]
+      test: ["CMD", "sh", "-c", "vault status -address=http://127.0.0.1:8200 2>/dev/null | grep -q 'Sealed.*false'"]
       interval: 10s
       timeout: 5s
-      retries: 5
-      start_period: 10s
+      retries: 10
+      start_period: 15s
+    restart: unless-stopped
+
+  vault-agent:
+    image: hashicorp/vault:1.17
+    container_name: vault-agent
+    networks:
+      - secrets_net
+    depends_on:
+      vault:
+        condition: service_healthy
+    volumes:
+      - ./vault/config/vault-agent.hcl:/vault/config/vault-agent.hcl:ro
+      - agent_secrets:/vault/secrets
+    command: vault agent -config=/vault/config/vault-agent.hcl
     restart: unless-stopped
 
   app:
@@ -32,6 +46,8 @@ services:
     depends_on:
       vault:
         condition: service_healthy
+    volumes:
+      - agent_secrets:/vault/secrets:ro
     restart: unless-stopped
 
   postgres:
@@ -79,3 +95,4 @@ volumes:
   postgres_data:
   grafana_data:
   audit_logs:
+  agent_secrets:
