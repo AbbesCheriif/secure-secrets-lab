@@ -7,11 +7,20 @@ services:
     volumes:
       - vault_data:/vault/data
       - vault_logs:/vault/logs
+      - ./vault/config:/vault/config:ro
+      - ./audit:/vault/audit
     environment:
       VAULT_ADDR: "http://127.0.0.1:8200"
       VAULT_API_ADDR: "http://vault:8200"
+    command: vault server -config=/vault/config/vault.hcl
     cap_add:
       - IPC_LOCK
+    healthcheck:
+      test: ["CMD", "vault", "status", "-address=http://127.0.0.1:8200"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: unless-stopped
 
   app:
@@ -35,7 +44,7 @@ services:
     environment:
       POSTGRES_DB: appdb
       POSTGRES_USER: vault_admin
-      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+      POSTGRES_PASSWORD: changeme_vault_manages_this
     restart: unless-stopped
 
   prometheus:
@@ -63,7 +72,6 @@ services:
 networks:
   secrets_net:
     driver: bridge
-    internal: false
 
 volumes:
   vault_data:
