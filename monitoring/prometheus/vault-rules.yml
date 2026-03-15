@@ -1,0 +1,37 @@
+groups:
+  - name: vault
+    rules:
+      - alert: VaultSealed
+        expr: vault_core_unsealed == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Vault is sealed"
+          description: "Vault has been sealed for more than 1 minute. All applications are failing closed."
+
+      - alert: VaultHighLeaseCount
+        expr: vault_expire_num_leases > 5000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High number of active Vault leases"
+          description: "Active lease count is {{ $value }}. Investigate lease accumulation."
+
+      - alert: VaultAuthFailureRate
+        expr: rate(vault_audit_log_request_count{operation="login",error!=""}[5m]) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated Vault authentication failure rate"
+          description: "Auth failures at {{ $value }}/s. Possible brute-force or misconfigured service."
+
+      - alert: VaultTokenExpiryApproaching
+        expr: vault_token_count_by_ttl{creation_ttl="1h"} > 0 and time() - vault_token_count_by_ttl > 3000
+        for: 0m
+        labels:
+          severity: info
+        annotations:
+          summary: "Vault tokens expiring within 10 minutes"
