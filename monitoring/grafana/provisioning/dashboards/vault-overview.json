@@ -1,0 +1,50 @@
+{
+  "title": "Vault Overview",
+  "uid": "vault-overview",
+  "schemaVersion": 38,
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Vault Seal Status",
+      "type": "stat",
+      "gridPos": {"h": 4, "w": 4, "x": 0, "y": 0},
+      "targets": [{"expr": "vault_core_unsealed", "datasource": "Prometheus"}],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {"type": "value", "options": {"0": {"text": "SEALED", "color": "red"}, "1": {"text": "UNSEALED", "color": "green"}}}
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Active Leases",
+      "type": "stat",
+      "gridPos": {"h": 4, "w": 4, "x": 4, "y": 0},
+      "targets": [{"expr": "vault_expire_num_leases", "datasource": "Prometheus"}]
+    },
+    {
+      "id": 3,
+      "title": "Token Count",
+      "type": "stat",
+      "gridPos": {"h": 4, "w": 4, "x": 8, "y": 0},
+      "targets": [{"expr": "vault_token_count", "datasource": "Prometheus"}]
+    },
+    {
+      "id": 4,
+      "title": "Auth Requests/s",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4},
+      "targets": [{"expr": "rate(vault_core_handle_request_count[1m])", "legendFormat": "requests/s", "datasource": "Prometheus"}]
+    },
+    {
+      "id": 5,
+      "title": "Auth Failures/s",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
+      "targets": [{"expr": "rate(vault_audit_log_request_count{error!=\"\"}[1m])", "legendFormat": "failures/s", "datasource": "Prometheus"}]
+    }
+  ]
+}
