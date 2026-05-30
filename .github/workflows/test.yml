@@ -1,0 +1,83 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  unit-tests:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r app/requirements.txt pytest pytest-asyncio
+
+      - name: Run unit tests
+        run: pytest tests/ -v --tb=short
+        env:
+          VAULT_ADDR: http://localhost:8200
+          VAULT_ROLE_ID: test-role-id
+          VAULT_SECRET_ID_PATH: /tmp/test-secret-id
+
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    services:
+      vault:
+        image: hashicorp/vault:1.17
+        env:
+          VAULT_DEV_ROOT_TOKEN_ID: root
+          VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+        ports:
+          - 8200:8200
+        options: >-
+          --cap-add=IPC_LOCK
+          --health-cmd="vault status"
+          --health-interval=10s
+          --health-retries=5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r app/requirements.txt pytest pytest-asyncio
+
+      - name: Setup Vault
+        run: |
+          export VAULT_ADDR=http://localhost:8200
+          export VAULT_TOKEN=root
+          vault secrets enable -path=secret kv-v2
+          vault secrets enable -path=app-secrets kv-v2
+          vault auth enable approle
+          vault policy write app vault/policies/app-policy.hcl
+          vault write auth/approle/role/fastapi-app token_policies=app secret_id_num_uses=1
+          ROLE_ID=$(vault read -field=role_id auth/approle/role/fastapi-app/role-id)
+          SECRET_ID=$(vault write -f -field=secret_id auth/approle/role/fastapi-app/secret-id)
+          echo "$SECRET_ID" > /tmp/secret-id
+          echo "VAULT_ROLE_ID=$ROLE_ID" >> $GITHUB_ENV
+
+      - name: Seed test secrets
+        run: |
+          export VAULT_ADDR=http://localhost:8200
+          export VAULT_TOKEN=root
+          vault kv put secret/database username=app_user password=testpass host=localhost port=5432 name=testdb
+          vault kv put secret/api-keys weather_api=test123
+          vault kv put app-secrets/config debug=false log_level=info
+
+      - name: Run integration tests
+        run: pytest tests/ -v --tb=short
+        env:
+          VAULT_ADDR: http://localhost:8200
+          VAULT_SECRET_ID_PATH: /tmp/secret-id
